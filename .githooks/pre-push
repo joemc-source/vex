@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [[ "$remote_ref" == "refs/heads/main" ]]; then
+    echo "ERROR: Direct pushes to 'main' are blocked by .githooks/pre-push."
+    echo "Create a feature branch (e.g. git checkout -b feat/my-change) and open a Pull Request instead."
+    exit 1
+  fi
+done
+
+exit 0

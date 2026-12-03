@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Feature or Bug Request
+    url: https://github.com/joemc-source/vex/issues/new/choose
+    about: Please use one of the templates above to report a bug or request a feature.

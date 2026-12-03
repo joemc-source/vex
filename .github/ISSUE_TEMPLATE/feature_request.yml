@@ -1,0 +1,25 @@
+name: Feature / Change Request
+description: Suggest an improvement or new Proxmox VE feature for Vex
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: area
+    attributes:
+      label: Proxmox / UI Area
+      placeholder: e.g. Guest Console, Storage, Firewall, User RBAC
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What workflow or capability are you trying to improve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Behavior
+    validations:
+      required: true
