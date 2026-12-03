@@ -44,13 +44,13 @@ Vex is a lightweight, self-hosted control plane for **Proxmox VE**. Manage one o
 
 ## Quick Start (Docker Compose)
 
-> **Requirements:** Docker and Docker Compose, plus network access to your Proxmox VE host (`port 8006`).
+> **Requirements:** Docker and Docker Compose, plus network access to your Proxmox VE host (`port 8006`). Multi-arch (`linux/amd64`, `linux/arm64`) images are published on GitHub Container Registry (`ghcr.io/joemc-source/vex`).
 
-1. **Clone the repository and create your `.env` file:**
+1. **Create a directory and download `docker-compose.yml` and `.env.example`:**
    ```bash
-   git clone https://github.com/joemc-source/vex.git
-   cd vex
-   cp .env.example .env
+   mkdir -p vex && cd vex
+   curl -fsSLO https://raw.githubusercontent.com/joemc-source/vex/main/docker-compose.yml
+   curl -fsSL https://raw.githubusercontent.com/joemc-source/vex/main/.env.example -o .env
    ```
 
 2. **Generate an encryption key** and paste it into `VEX_SECRET_KEY` in `.env` (used via HKDF-SHA256 to encrypt your Proxmox credentials and sign sessions):
@@ -62,13 +62,26 @@ Vex is a lightweight, self-hosted control plane for **Proxmox VE**. Manage one o
 
 3. **Start Vex:**
    ```bash
-   docker compose up -d --build
+   docker compose up -d
    ```
    *(Docker Compose binds to `127.0.0.1:8080` by default for reverse-proxy deployments; set `VEX_BIND_ADDRESS=0.0.0.0` in `.env` if exposing directly on your LAN.)*
 
 4. **Sign in:**
    Open `http://localhost:8080` (or your HTTPS reverse proxy URL) in your browser.
    - If you did not set `VEX_ADMIN_PASSWORD` in `.env`, Vex generates a random initial password and prints it once in the container logs (`docker logs vex`) — you will be prompted to change it on first login.
+
+<details>
+<summary><strong>Building the Docker image from source</strong></summary>
+
+```bash
+git clone https://github.com/joemc-source/vex.git
+cd vex
+cp .env.example .env
+# Uncomment `build: .` in docker-compose.yml (or run `docker build -t vex:local .`)
+docker compose up -d --build
+```
+
+</details>
 
 ---
 
@@ -93,10 +106,27 @@ Proxmox requires a PAM ticket (not an API token) to open a passwordless node she
 
 ### 4. Optional: Key-Only SSH Temperature Sensors (Host-Key Pinned)
 To collect CPU and board/chipset temperatures from `/sys/class/hwmon` and `/sys/class/thermal` without installing `lm-sensors`:
-1. Create a dedicated, password-locked non-root user on each Proxmox node (e.g. `vex-sensors`) with a forced command in `~/.ssh/authorized_keys` (`command="/usr/local/bin/vex-read-temps",restrict ssh-ed25519 ...`).
-2. Paste the private key under **Settings → Edit Cluster → Optional SSH Key**.
-3. Vex pins each node's SSH host key fingerprint on first connection (TOFU) and rejects mismatches; inspect or reset pinned keys under **Settings → Proxmox VE Connections**.
-4. Physical disk SMART temperatures work automatically via the Proxmox API token without SSH.
+
+1. **Generate a dedicated SSH keypair** (on your workstation or Proxmox host):
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C "vex-sensors@vex" -f ./vex_sensors_ed25519
+   ```
+2. **Install [`scripts/vex-read-temps.sh`](scripts/vex-read-temps.sh) and create a locked non-root user on each Proxmox node:**
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/joemc-source/vex/main/scripts/vex-read-temps.sh -o /usr/local/bin/vex-read-temps
+   chmod 755 /usr/local/bin/vex-read-temps
+
+   useradd --system --create-home --shell /bin/sh vex-sensors
+   passwd -l vex-sensors
+   install -d -m 700 -o vex-sensors -g vex-sensors /home/vex-sensors/.ssh
+   ```
+3. **Restrict the public key to the read-only sensor script** in `/home/vex-sensors/.ssh/authorized_keys` (`chmod 600`, owned by `vex-sensors:vex-sensors`):
+   ```text
+   command="/usr/local/bin/vex-read-temps",restrict ssh-ed25519 <PASTE_PUBLIC_KEY_HERE>
+   ```
+4. **Paste the private key** (`vex_sensors_ed25519`) under **Settings → Edit Cluster → Optional SSH Key** with username `vex-sensors`.
+5. Vex pins each node's SSH host key fingerprint on first connection (TOFU) and rejects mismatches; inspect or reset pinned keys under **Settings → Proxmox VE Connections**.
+6. Physical disk SMART temperatures work automatically via the Proxmox API token without SSH.
 
 ---
 
@@ -171,8 +201,8 @@ All settings can be configured in `.env` (see [`.env.example`](.env.example)).
 
 ### Updating Vex
 ```bash
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 ### Backups
@@ -214,5 +244,6 @@ NODE_ENV=production node backend/dist/index.js
 ## More Information
 
 - **Release History:** [CHANGELOG.md](CHANGELOG.md)
+- **Security Policy & Vulnerability Reporting:** [SECURITY.md](SECURITY.md)
 - **Bug Reports & Feature Requests:** Open an issue — see [CONTRIBUTING.md](CONTRIBUTING.md)
 - **License:** MIT

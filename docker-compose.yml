@@ -1,6 +1,8 @@
 services:
   vex:
-    build: .
+    image: ghcr.io/joemc-source/vex:latest
+    # Uncomment to build locally from source instead of pulling the prebuilt GHCR image:
+    # build: .
     container_name: vex
     restart: unless-stopped
     ports:
