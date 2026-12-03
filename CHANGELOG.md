@@ -5,6 +5,16 @@ All notable changes to **Vex** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.1] - 2026-12-03
+
+### Security
+- **Dependency Security Upgrades**: Upgraded `@fastify/static` (`^11.0.0`) and `vitest` (`^5.1.2`), resolving 12 advisories across `@fastify/static`, `glob`, `minimatch`, `tinypool`, and `vitest` (`0` vulnerabilities in `npm audit`).
+
+### Added & Changed
+- **Prebuilt GHCR Quick Start**: Updated `docker-compose.yml` and `README.md` to pull `ghcr.io/joemc-source/vex:latest` by default (`docker compose pull && docker compose up -d` for upgrades).
+- **SSH Thermal Collector Script**: Added portable POSIX `scripts/vex-read-temps.sh` and copy-paste Proxmox node setup instructions for key-only, forced-command SSH temperature polling.
+- **Security Policy & Governance**: Added `SECURITY.md` with GitHub Private Vulnerability Reporting guidance and simplified `CONTRIBUTING.md` for the read-only public release repository.
+
 ## [1.5.0] - 2026-12-03
 
 ### Security & Architecture Hardening
