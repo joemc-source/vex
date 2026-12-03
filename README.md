@@ -9,6 +9,23 @@
 
 Vex is a lightweight, self-hosted control plane for **Proxmox VE**. Manage one or multiple Proxmox clusters from a clean dark-first interface — with full VM, LXC, storage, firewall, backup, console, and managed node-upgrade workflows, backed by built-in multi-user authentication, 2FA, and SSO.
 
+![Vex Datacenter Overview](docs/screenshots/dashboard.png)
+
+---
+
+## Screenshots
+
+| Node Summary & Temperature Telemetry | Virtual Machine Detail & Live Telemetry |
+| :---: | :---: |
+| ![Node Summary and Temperature Telemetry](docs/screenshots/node-summary.png) | ![VM Detail and Telemetry](docs/screenshots/guest-detail.png) |
+
+<details>
+<summary><strong>Security Posture, Per-Role Tokens, Pinned SSH Host Keys, 2FA &amp; OIDC Settings</strong></summary>
+
+![Vex Settings and Security Posture](docs/screenshots/settings-security.png)
+
+</details>
+
 ---
 
 ## Why Vex?
