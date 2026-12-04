@@ -2,7 +2,7 @@
 
 **A fast, modern web interface for Proxmox VE.**
 
-[![Version](https://img.shields.io/badge/version-v1.5.0-f97316?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v1.5.1-f97316?style=flat-square)](CHANGELOG.md)
 ![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ed?style=flat-square)
 ![Proxmox VE](https://img.shields.io/badge/Proxmox%20VE-8.x%20%7C%209.x-e57000?style=flat-square)
@@ -38,7 +38,7 @@ Vex is a lightweight, self-hosted control plane for **Proxmox VE**. Manage one o
 - **Live Guest Details & Task Tracking** — See live IP addresses and OS info via QEMU Guest Agent and LXC interfaces, and follow running background tasks with real-time logs.
 - **Multi-User Security Built In** — Local users with `admin`, `operator`, and `viewer` roles, TOTP two-factor authentication (with recovery codes), OIDC / Single Sign-On, optional read-only Proxmox token isolation for viewers, and an audit log.
 - **Effortless Self-Hosting** — Ships as a single lightweight container with embedded SQLite. No external database, Redis, or extra services required.
-- **Keyboard-First & Mobile Friendly** — Instant `Cmd+K` / `Ctrl+K` command palette, Dark & Light themes, and a responsive mobile navigation drawer.
+- **Keyboard-First & Mobile Friendly** — Instant `Cmd+K` / `Ctrl+K` command palette, Light, Dark & System themes, and a responsive mobile navigation drawer.
 
 ---
 

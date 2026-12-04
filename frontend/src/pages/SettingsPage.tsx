@@ -36,12 +36,13 @@ import {
   Switch,
   useToast,
 } from '../components/ui';
+import { ThemeSegmentedControl } from '../components/ui/ThemeSelector';
 import type { Cluster, OidcSettings, UserRole } from '../types';
 
 export function SettingsPage() {
   const { user, refreshUser } = useAuth();
   const { clusters, refreshClusters } = useCluster();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, resolvedTheme } = useTheme();
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const isAdmin = user?.role === 'admin';
@@ -789,14 +790,16 @@ export function SettingsPage() {
 
           <div className="pt-3 border-t border-[var(--border-subtle)] space-y-3">
             <h3 className="text-xs font-semibold text-[var(--text-primary)]">Appearance</h3>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
               <div>
                 <div className="text-xs text-[var(--text-primary)]">Theme</div>
                 <div className="text-[11px] text-[var(--text-secondary)]">
-                  Currently using {theme} mode
+                  {theme === 'system'
+                    ? `Following system preference (${resolvedTheme} mode)`
+                    : `Currently using ${theme} mode`}
                 </div>
               </div>
-              <Switch checked={theme === 'dark'} onChange={() => toggleTheme()} label="Dark mode" />
+              <ThemeSegmentedControl />
             </div>
             <div className="pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)] flex items-center gap-2">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Vex v{APP_VERSION} · MIT License

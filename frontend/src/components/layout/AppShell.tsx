@@ -10,12 +10,10 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   Plus,
   Search,
   Server,
   Settings,
-  Sun,
   Users,
   X,
   PanelLeftClose,
@@ -24,9 +22,9 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useCluster } from '../../contexts/ClusterContext';
 import { useTaskTracker } from '../../contexts/TaskTrackerContext';
-import { useTheme } from '../../contexts/ThemeContext';
 import { APP_VERSION } from '../../lib/version';
 import { Badge, Button, StatusDot, VexLogo } from '../ui';
+import { ThemeMenu } from '../ui/ThemeSelector';
 import { CommandPalette } from './CommandPalette';
 import { TaskDrawer } from './TaskDrawer';
 import { CreateVmModal } from '../wizards/CreateVmModal';
@@ -36,7 +34,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const { clusters, activeCluster, setActiveClusterId, resources, tasks, resourceError } =
     useCluster();
-  const { theme, toggleTheme } = useTheme();
   const { drawerOpen: tasksOpen, setDrawerOpen: setTasksOpen } = useTaskTracker();
   const location = useLocation();
   const navigate = useNavigate();
@@ -395,14 +392,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {runningTasksCount > 0 && <Badge tone="accent">{runningTasksCount}</Badge>}
             </Button>
 
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+            <ThemeMenu />
           </div>
         </header>
 
