@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS builder
+FROM node:26-bookworm-slim AS builder
 
 WORKDIR /build
 
@@ -14,7 +14,7 @@ COPY frontend/ ./frontend/
 
 RUN npm --prefix backend run build && npm --prefix frontend run build
 
-FROM node:22-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 
 ARG VEX_COMMIT_SHA=""
 
