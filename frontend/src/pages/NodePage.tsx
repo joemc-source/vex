@@ -175,6 +175,20 @@ export function NodePage() {
     }
   }, [activeCluster, node]);
 
+  const handleUpgradeComplete = useCallback(() => {
+    void loadUpdates();
+  }, [loadUpdates]);
+
+  const handleUpgradeClose = useCallback(() => {
+    setUpgradeModalOpen(false);
+    void loadUpdates();
+  }, [loadUpdates]);
+
+  const handleUpgradeRequestReboot = useCallback(() => {
+    setUpgradeModalOpen(false);
+    setPowerConfirm('reboot');
+  }, []);
+
   useEffect(() => {
     void loadSummary();
     const timer = setInterval(() => {
@@ -1176,10 +1190,7 @@ export function NodePage() {
 
           <Modal
             open={upgradeModalOpen}
-            onClose={() => {
-              setUpgradeModalOpen(false);
-              void loadUpdates();
-            }}
+            onClose={handleUpgradeClose}
             title={`System Upgrade · ${node}`}
             subtitle="Managed Proxmox VE package upgrade"
             maxWidth="max-w-2xl"
@@ -1189,15 +1200,9 @@ export function NodePage() {
               node={node}
               expectedCount={updates.length}
               hasPamAuth={Boolean(activeCluster.hasPamAuth)}
-              onComplete={() => void loadUpdates()}
-              onRequestReboot={() => {
-                setUpgradeModalOpen(false);
-                setPowerConfirm('reboot');
-              }}
-              onClose={() => {
-                setUpgradeModalOpen(false);
-                void loadUpdates();
-              }}
+              onComplete={handleUpgradeComplete}
+              onRequestReboot={handleUpgradeRequestReboot}
+              onClose={handleUpgradeClose}
             />
           </Modal>
 

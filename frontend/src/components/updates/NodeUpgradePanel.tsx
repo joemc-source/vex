@@ -96,8 +96,11 @@ export function NodeUpgradePanel({
   const logContainerRef = useRef<HTMLPreElement | null>(null);
   const rawBufferRef = useRef('');
   const processedUnitsRef = useRef(0);
+  const expectedCountRef = useRef(expectedCount);
   const totalExpectedRef = useRef(Math.max(1, expectedCount));
   const autoConfirmRef = useRef(false);
+  const onCompleteRef = useRef(onComplete);
+  const stageRef = useRef<UpgradeStage>('connecting');
 
   const [stage, setStage] = useState<UpgradeStage>('connecting');
   const [statusMessage, setStatusMessage] = useState('Connecting to Proxmox node...');
@@ -115,6 +118,14 @@ export function NodeUpgradePanel({
   const [refreshingCache, setRefreshingCache] = useState(false);
 
   autoConfirmRef.current = autoConfirm;
+  expectedCountRef.current = expectedCount;
+  onCompleteRef.current = onComplete;
+
+  const updateStage = useCallback((next: UpgradeStage | ((prev: UpgradeStage) => UpgradeStage)) => {
+    const resolved = typeof next === 'function' ? next(stageRef.current) : next;
+    stageRef.current = resolved;
+    setStage(resolved);
+  }, []);
 
   const closeSocket = useCallback(() => {
     const ws = wsRef.current;
@@ -132,11 +143,13 @@ export function NodeUpgradePanel({
     }
   }, []);
 
-  const sendInput = useCallback((data: string) => {
+  const sendInput = useCallback((data: string): boolean => {
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: 'input', data }));
+      return true;
     }
+    return false;
   }, []);
 
   const appendLogLines = useCallback((newLines: string[]) => {
@@ -155,7 +168,7 @@ export function NodeUpgradePanel({
       // Detect login prompt (missing PAM auth)
       if (/login:\s*$/i.test(trimmed) || /^Password:\s*$/i.test(trimmed)) {
         setLoginPromptDetected(true);
-        setStage('action_required');
+        updateStage('action_required');
         setStatusMessage('Proxmox requested an OS root login');
         setShowLogs(true);
         return;
@@ -164,7 +177,7 @@ export function NodeUpgradePanel({
       // Detect stale APT database (> 3 days old)
       if (/Your package database is out of date/i.test(trimmed)) {
         finishedRef.current = true;
-        setStage('stale_cache');
+        updateStage('stale_cache');
         setStatusMessage('APT package index is out of date');
         setProgress(0);
         closeSocket();
@@ -204,12 +217,12 @@ export function NodeUpgradePanel({
       // Detect APT confirmation prompt
       if (/Do you want to continue\?\s*\[[YyNn/]+\]/i.test(trimmed)) {
         if (autoConfirmRef.current) {
-          setStage('downloading');
+          updateStage('downloading');
           setStatusMessage('Auto-confirmed — starting package upgrade...');
           setProgress(20);
           sendInput('Y\n');
         } else {
-          setStage('confirm');
+          updateStage('confirm');
           setStatusMessage('Review summary and confirm to start upgrading');
           setProgress(18);
         }
@@ -224,7 +237,7 @@ export function NodeUpgradePanel({
         /default=N/i.test(trimmed)
       ) {
         setConffilePrompt(trimmed);
-        setStage('action_required');
+        updateStage('action_required');
         setStatusMessage('Package configuration prompt requires your choice');
         setShowLogs(true);
         return;
@@ -232,7 +245,7 @@ export function NodeUpgradePanel({
 
       // Detect download progress
       if (/^Get:\d+\s+/i.test(trimmed)) {
-        setStage((prev) => (prev === 'action_required' ? prev : 'downloading'));
+        updateStage((prev) => (prev === 'action_required' ? prev : 'downloading'));
         setStatusMessage('Downloading packages...');
         const pkgLabel = trimmed.replace(/^Get:\d+\s+\S+\s+/i, '').slice(0, 72);
         setCurrentAction(pkgLabel);
@@ -241,7 +254,7 @@ export function NodeUpgradePanel({
       }
 
       if (/^Fetched\s+/i.test(trimmed)) {
-        setStage('installing');
+        updateStage('installing');
         setStatusMessage('Installing packages...');
         setCurrentAction(trimmed);
         setProgress((p) => Math.max(p, 48));
@@ -253,7 +266,7 @@ export function NodeUpgradePanel({
       if (pctMatch) {
         const pct = Number(pctMatch[1]);
         if (Number.isFinite(pct)) {
-          setStage('installing');
+          updateStage('installing');
           setProgress(Math.max(45, Math.min(98, Math.round(45 + pct * 0.53))));
         }
         return;
@@ -265,7 +278,7 @@ export function NodeUpgradePanel({
           trimmed
         )
       ) {
-        setStage('installing');
+        updateStage('installing');
         setStatusMessage('Installing packages...');
         setCurrentAction(trimmed.slice(0, 84));
         processedUnitsRef.current += 1;
@@ -285,7 +298,7 @@ export function NodeUpgradePanel({
       // Detect user abort
       if (/^Abort\.$/i.test(trimmed)) {
         finishedRef.current = true;
-        setStage('aborted');
+        updateStage('aborted');
         setStatusMessage('Upgrade cancelled by user');
         setCurrentAction('');
         closeSocket();
@@ -297,7 +310,14 @@ export function NodeUpgradePanel({
         /Your System is up-to-date/i.test(trimmed) ||
         /System not fully up to date/i.test(trimmed)
       ) {
-        setStage('complete');
+        if (
+          stageRef.current === 'aborted' ||
+          stageRef.current === 'stale_cache' ||
+          stageRef.current === 'error'
+        ) {
+          return;
+        }
+        updateStage('complete');
         setProgress(100);
         setCurrentAction('');
         setStatusMessage(
@@ -312,17 +332,21 @@ export function NodeUpgradePanel({
       if (/^starting shell$/i.test(trimmed)) {
         if (!finishedRef.current) {
           finishedRef.current = true;
-          setStage((prev) => {
-            if (prev === 'aborted' || prev === 'stale_cache' || prev === 'error') return prev;
-            return 'complete';
-          });
-          setProgress(100);
-          setCurrentAction('');
-          if (/kernel update|consider rebooting/i.test(fullTail)) {
-            setRebootRecommended(true);
+          const prev = stageRef.current;
+          const endedWithFailure =
+            prev === 'aborted' || prev === 'stale_cache' || prev === 'error';
+          if (!endedWithFailure) {
+            updateStage('complete');
+            setProgress(100);
+            setCurrentAction('');
+            if (/kernel update|consider rebooting/i.test(fullTail)) {
+              setRebootRecommended(true);
+            }
           }
           closeSocket();
-          onComplete();
+          if (!endedWithFailure) {
+            onCompleteRef.current();
+          }
         }
         return;
       }
@@ -330,12 +354,12 @@ export function NodeUpgradePanel({
       // APT fatal error lines
       if (/^E:\s+/i.test(trimmed)) {
         setErrorMsg(trimmed);
-        setStage('error');
+        updateStage('error');
         setStatusMessage('APT encountered an error');
         setShowLogs(true);
       }
     },
-    [closeSocket, node, onComplete, sendInput]
+    [closeSocket, node, sendInput, updateStage]
   );
 
   const startUpgrade = useCallback(async () => {
@@ -344,9 +368,9 @@ export function NodeUpgradePanel({
     finishedRef.current = false;
     rawBufferRef.current = '';
     processedUnitsRef.current = 0;
-    totalExpectedRef.current = Math.max(1, expectedCount * 2);
+    totalExpectedRef.current = Math.max(1, expectedCountRef.current * 2);
 
-    setStage('connecting');
+    updateStage('connecting');
     setStatusMessage(`Connecting to ${node}...`);
     setCurrentAction('');
     setProgress(8);
@@ -368,7 +392,7 @@ export function NodeUpgradePanel({
 
       if (runIdRef.current !== myRunId) return;
 
-      setStage('analyzing');
+      updateStage('analyzing');
       setStatusMessage('Calculating package upgrades...');
       setProgress(14);
 
@@ -436,7 +460,7 @@ export function NodeUpgradePanel({
 
       ws.onerror = () => {
         if (runIdRef.current !== myRunId || finishedRef.current) return;
-        setStage('error');
+        updateStage('error');
         setErrorMsg('Lost WebSocket connection to Proxmox upgrade session');
         setStatusMessage('Connection error');
         setShowLogs(true);
@@ -444,21 +468,35 @@ export function NodeUpgradePanel({
 
       ws.onclose = () => {
         if (runIdRef.current !== myRunId || finishedRef.current) return;
-        setStage((prev) => {
-          if (prev === 'installing' || prev === 'downloading') {
-            onComplete();
-            return 'complete';
-          }
-          return prev;
-        });
+        finishedRef.current = true;
+        const currentStage = stageRef.current;
+        if (
+          currentStage === 'complete' ||
+          currentStage === 'installing' ||
+          currentStage === 'downloading'
+        ) {
+          updateStage('complete');
+          setProgress(100);
+          setCurrentAction('');
+          onCompleteRef.current();
+        } else if (
+          currentStage !== 'aborted' &&
+          currentStage !== 'stale_cache' &&
+          currentStage !== 'error'
+        ) {
+          updateStage('error');
+          setErrorMsg('Upgrade terminal connection closed unexpectedly');
+          setStatusMessage('Connection closed');
+          setShowLogs(true);
+        }
       };
     } catch (err) {
       if (runIdRef.current !== myRunId) return;
-      setStage('error');
+      updateStage('error');
       setErrorMsg(err instanceof Error ? err.message : 'Failed to start node upgrade');
       setStatusMessage('Upgrade could not start');
     }
-  }, [appendLogLines, closeSocket, clusterId, expectedCount, node, onComplete, processLine]);
+  }, [appendLogLines, closeSocket, clusterId, node, processLine, updateStage]);
 
   useEffect(() => {
     void startUpgrade();
@@ -504,18 +542,27 @@ export function NodeUpgradePanel({
   };
 
   const handleConfirmInstall = () => {
-    setStage('downloading');
+    if (stageRef.current !== 'confirm') return;
+    if (!sendInput('Y\n')) {
+      finishedRef.current = true;
+      updateStage('error');
+      setErrorMsg('Upgrade terminal connection is no longer open');
+      setStatusMessage('Connection lost');
+      setShowLogs(true);
+      return;
+    }
+    updateStage('downloading');
     setStatusMessage('Downloading packages...');
     setProgress(22);
-    sendInput('Y\n');
   };
 
   const handleAbort = () => {
+    const myRunId = runIdRef.current;
     sendInput('n\n');
     setTimeout(() => {
-      if (!finishedRef.current) {
+      if (runIdRef.current === myRunId && !finishedRef.current) {
         finishedRef.current = true;
-        setStage('aborted');
+        updateStage('aborted');
         setStatusMessage('Upgrade cancelled');
         closeSocket();
       }
@@ -529,7 +576,7 @@ export function NodeUpgradePanel({
     setManualInput('');
     if (stage === 'action_required') {
       setConffilePrompt(null);
-      setStage('installing');
+      updateStage('installing');
       setStatusMessage('Continuing installation...');
     }
   };
@@ -762,7 +809,7 @@ export function NodeUpgradePanel({
               variant="primary"
               onClick={() => {
                 setConffilePrompt(null);
-                setStage('installing');
+                updateStage('installing');
                 sendInput('N\n');
               }}
             >
@@ -772,7 +819,7 @@ export function NodeUpgradePanel({
               size="sm"
               onClick={() => {
                 setConffilePrompt(null);
-                setStage('installing');
+                updateStage('installing');
                 sendInput('Y\n');
               }}
             >
