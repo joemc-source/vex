@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   Activity,
@@ -23,6 +23,7 @@ import { RrdCharts } from '../components/charts/RrdCharts';
 import { XtermConsole } from '../components/console/XtermConsole';
 import { FirewallPanel } from '../components/firewall/FirewallPanel';
 import { NodeUpgradePanel } from '../components/updates/NodeUpgradePanel';
+import { WorkloadsTable } from '../components/workloads/WorkloadsTable';
 import {
   Badge,
   Button,
@@ -43,7 +44,7 @@ type DiskSubTab = 'physical' | 'lvm' | 'lvmthin' | 'zfs' | 'directory';
 export function NodePage() {
   const { node = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { activeCluster } = useCluster();
+  const { activeCluster, resources } = useCluster();
   const { user } = useAuth();
   const { trackTask, openTaskLog } = useTaskTracker();
   const { toast } = useToast();
@@ -97,6 +98,14 @@ export function NodePage() {
   const targetKey = `${activeCluster?.id ?? ''}:${node}`;
   const targetKeyRef = useRef(targetKey);
   targetKeyRef.current = targetKey;
+
+  const nodeGuests = useMemo(
+    () =>
+      resources
+        .filter((r) => (r.type === 'qemu' || r.type === 'lxc') && r.node === node)
+        .sort((a, b) => (a.vmid ?? 0) - (b.vmid ?? 0)),
+    [resources, node]
+  );
 
   const handleTabChange = useCallback(
     (nextTab: string) => {
@@ -529,6 +538,14 @@ export function NodePage() {
             apiPath={`/nodes/${encodeURIComponent(node)}/rrddata`}
             temperatureEndpoint={`/api/pve/${encodeURIComponent(activeCluster.id)}/nodes/${encodeURIComponent(node)}/temperatures`}
             onTemperatureUpdate={setTempSnapshot}
+          />
+
+          <WorkloadsTable
+            guests={nodeGuests}
+            title={`VMs & Containers on ${node}`}
+            showNodeColumn={false}
+            scopeKey={targetKey}
+            emptyMessage={`No virtual machines or containers on ${node}`}
           />
         </div>
       )}
